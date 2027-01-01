@@ -21,12 +21,13 @@ def run_action(key,cmd):
         raise ValueError('expected COMMAND')
     # Run the action even if optional instrumentation is missing or broken.
     try:
-        records, apps = load(ROOT)
-        metric = 'launch' if key in apps else records[key]['measurement']
-        if key in records and records[key]['state']!='enabled':
-            metric = None
-    except (OSError,ValueError,KeyError):
+        # Use the applied map. Work in progress in Git must not delay a shortcut.
+        registry = Path.home()/'.local/state/my-omarchy/eligible.json'
+        applied = json.loads(registry.read_text())
+        metric = applied.get(key) if isinstance(applied,dict) else None
+    except (OSError,ValueError):
         metric = None
+
     def emit(kind):
         try:
             subprocess.Popen(['my-omarchy-tracker','emit',key,kind],

@@ -88,6 +88,26 @@ def rehearse(tracker):
             time.sleep(.05)
         assert (home/'launches').read_text().count('launched')==2
         assert all(row['usage'] is None for row in json.loads(call('my-omarchy','report'))['records'])
+        # Simulate midnight in the disposable writer only, then restore twice.
+        call('python3','-c',
+             'import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); '
+             'from tracker import store; db=store.connect(Path(sys.argv[2])); '
+             'store.close_days(db,"9999-12-31"); db.commit(); db.close()',
+             str(tracker.resolve()),str(state))
+        exported=home/'closed-days'
+        call('my-omarchy-tracker','export',exported)
+        fresh=home/'restored-stats'
+        admin=[agent,'--state',fresh]
+        for _ in range(2):
+            call(*admin,'recover',exported)
+        call(*admin,'verify')
+        restored=json.loads(call('python3','-c',
+             'import sys,json; from pathlib import Path; sys.path.insert(0,sys.argv[1]); '
+             'from tracker import store; db=store.connect(Path(sys.argv[2])); '
+             'print(json.dumps(store.query(db)))',str(tracker.resolve()),str(fresh)))
+        assert len(restored['machines'])==2
+        assert {k:v['count'] for k,v in restored['records'].items()}=={'demo-open':1,'demo-app':1}
+        print('Passed recovery into a new machine identity and repeated import.')
         row=json.loads((folder/'record.json').read_text())
         row['state']='retired'
         (folder/'record.json').write_text(json.dumps(row))
