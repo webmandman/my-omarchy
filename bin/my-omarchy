@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Local commands shared by the dashboard, agents and launcher."""
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
+from registry import load,check_identity
+from report import report
+
+
+def run_action(key,cmd):
+    if cmd[:1]==['--']:
+        cmd = cmd[1:]
+    if not cmd:
+        raise ValueError('expected COMMAND')
+    # Run the action even if optional instrumentation is missing or broken.
+    try:
+        records, apps = load(ROOT)
+        metric = 'launch' if key in apps else records[key]['measurement']
+        if key in records and records[key]['state']!='enabled':
+            metric = None
+    except (OSError,ValueError,KeyError):
+        metric = None
+    def emit(kind):
+        try:
+            subprocess.Popen(['my-omarchy-tracker','emit',key,kind],
+                             stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL,start_new_session=True)
+        except OSError:
+            pass
+    if metric=='automation':
+        try:
+            status = subprocess.call(cmd)
+        except OSError:
+            emit('failure')
+            raise
+        emit('failure' if status else 'success')
+        return status
+    if metric=='launch':
+        subprocess.Popen(cmd)
+        emit(metric)
+        return 0
+    if metric=='activation':
+        emit(metric)
+    os.execvp(cmd[0],cmd)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command',required=True)
+    sub.add_parser('validate')
+    sub.add_parser('inventory')
+    view = sub.add_parser('report')
+    view.add_argument('--machine')
+    for k in ('from','to'):
+        view.add_argument('--'+k,type=datetime.date.fromisoformat)
+    run = sub.add_parser('run')
+    run.add_argument('id')
+    run.add_argument('args',nargs=argparse.REMAINDER)
+    desktop = ('status','preview','apply','rollback','install','remove','reconcile','drift')
+    if sys.argv[1:2] and sys.argv[1] in desktop:
+        os.execv(sys.executable,[sys.executable,str(ROOT/'scripts/desktop.py'),*sys.argv[1:]])
+    for cmd in desktop:
+        sub.add_parser(cmd)
+    opts = parser.parse_args()
+    if opts.command=='run':
+        return run_action(opts.id,opts.args)
+    if opts.command=='validate':
+        records,apps = load(ROOT)
+        check_identity(ROOT,records)
+        print(f'Valid registry. {len(records)} customizations, {len(apps)} apps.')
+        return 0
+    filters = []
+    for flag in ('machine','from','to'):
+        if getattr(opts,flag,None):
+            filters.extend(['--'+flag,str(getattr(opts,flag))])
+    if getattr(opts,'from',None) and opts.to and getattr(opts,'from')>opts.to:
+        parser.error('date range is reversed')
+    print(json.dumps(report(ROOT,filters,opts.command=='inventory'),ensure_ascii=False))
+    return 0
+
+
+if __name__=='__main__':
+    try:
+        sys.exit(main())
+    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+        sys.exit(str(exc))

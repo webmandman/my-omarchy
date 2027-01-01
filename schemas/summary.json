@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "summary",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "machine": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "previous": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "records": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "enum": [
+              "activation",
+              "launch",
+              "automation"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_use": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "gap": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "metric",
+          "count",
+          "failures",
+          "last_use",
+          "observed_minutes",
+          "gap"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "machine",
+    "date",
+    "revision",
+    "previous",
+    "records"
+  ],
+  "additionalProperties": false
+}

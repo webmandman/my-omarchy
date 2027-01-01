@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "demo-open",
+  "category": "keybinding",
+  "name": "Open demonstration app",
+  "created": "2026-12-31",
+  "purpose": "Test a harmless app without leaving this workspace.",
+  "files": ["binding.lua"],
+  "state": "enabled",
+  "measurement": "activation",
+  "depends_on": ["app:demo-app"],
+  "shortcut": "SUPER + SHIFT + F12"
+}
