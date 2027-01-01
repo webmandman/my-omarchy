@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import qs.Commons
@@ -112,7 +113,47 @@ BarWidget {
     id: button
     bar: root.bar
     anchors.fill: parent
-    text: "󰊢" + (root.changeCount ? (root.vertical ? "\n" : " ") + Commons.I18n.formatNumber(root.changeCount) : "")
+    hasVisualContent: true
+    labelVisible: false
+    fixedWidth: root.vertical ? barSize : Style.bar.iconSlot + (number.visible ? number.implicitWidth + Style.space(4) : 0)
+    fixedHeight: root.vertical ? Style.bar.iconSlot + (number.visible ? number.implicitHeight : 0) : barSize
+
+    Grid {
+      anchors.centerIn: parent
+      columns: root.vertical ? 1 : 2
+      spacing: root.vertical ? 0 : Style.space(4)
+      horizontalItemAlignment: Grid.AlignHCenter
+      verticalItemAlignment: Grid.AlignVCenter
+      scale: button.pressScale
+
+      // My Omarchy monogram. A diamond floats in the notch between the peaks.
+      Item {
+        id: mark
+        width: Math.round(Style.bar.iconSize * 1.25)
+        height: width
+        Shape {
+          width: 20
+          height: 20
+          transformOrigin: Item.TopLeft
+          scale: mark.width / 20
+          preferredRendererType: Shape.CurveRenderer
+          ShapePath {
+            strokeWidth: -1
+            fillColor: button.foreground
+            PathSvg { path: "M0 18 L3 3 L10 11 L17 3 L20 18 H16 L14.8 10.5 L10 16.5 L5.2 10.5 L4 18 Z M10 0 L13 3 L10 6 L7 3 Z" }
+          }
+        }
+      }
+      Text {
+        id: number
+        visible: root.changeCount > 0
+        textFormat: Text.PlainText
+        text: Commons.I18n.formatNumber(root.changeCount)
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
+    }
     tooltipText: strings.t("tooltip") + "\n" + strings.t("breakdown")
       .arg(Commons.I18n.formatNumber(root.uncommitted)).arg(Commons.I18n.formatNumber(root.unpushed))
     onPressed: {
