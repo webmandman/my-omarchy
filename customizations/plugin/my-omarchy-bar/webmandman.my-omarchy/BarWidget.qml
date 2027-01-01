@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -228,6 +229,39 @@ BarWidget {
     }
   }
 
+  component ChangeList: ListView {
+    id: view
+    required property int rowHeight
+    readonly property bool overflowing: count * rowHeight > height + 0.5
+    readonly property real rowWidth: width - (overflowing ? Style.space(15) : 0)
+    visible: count > 0
+    Layout.fillWidth: true
+    Layout.fillHeight: true
+    Layout.minimumHeight: Math.min(count, 1) * rowHeight
+    Layout.preferredHeight: count * rowHeight
+    Layout.maximumHeight: count * rowHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    Controls.ScrollBar.vertical: Controls.ScrollBar {
+      id: scroll
+      policy: view.overflowing ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+      interactive: true
+      hoverEnabled: true
+      implicitWidth: Style.space(8)
+      padding: 0
+      minimumSize: Math.min(1, Style.space(24) / Math.max(1, height))
+      background: Rectangle {
+        color: Qt.alpha(root.ink, 0.12)
+        radius: width / 2
+      }
+      contentItem: Rectangle {
+        implicitWidth: Style.space(8)
+        radius: width / 2
+        color: Qt.alpha(root.ink, scroll.pressed || scroll.hovered ? 0.95 : 0.58)
+      }
+    }
+  }
+
   PopupCard {
     id: popup
     anchorItem: root
@@ -235,10 +269,10 @@ BarWidget {
     owner: root
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(485))
-    contentHeight: popup.fittedContentHeight(column.implicitHeight)
+    contentHeight: popup.fittedContentHeight(column.implicitHeight, Math.max(120, popup.screenH - 100))
     ColumnLayout {
       id: column
-      width: parent.width
+      anchors.fill: parent
       spacing: Style.space(10)
       RowLayout {
         Layout.fillWidth: true
@@ -259,19 +293,15 @@ BarWidget {
         padding: Style.space(10)
         opacity: 0.75
       }
-      ListView {
+      ChangeList {
         id: list
-        visible: count > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(count * Style.space(59), Style.space(root.dataSet.ahead ? 177 : 295))
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        rowHeight: Style.space(59)
         model: root.dataSet.rows
         delegate: RowLayout {
           id: row
           required property var modelData
-          width: list.width
-          height: Style.space(59)
+          width: list.rowWidth
+          height: list.rowHeight
           spacing: Style.space(7)
           ChangeLink {
             title: row.modelData.label
@@ -311,19 +341,15 @@ BarWidget {
           onChosen: root.ask("push", root.dataSet.stamp, "")
         }
       }
-      ListView {
+      ChangeList {
         id: commits
-        visible: count > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(count * Style.space(54), Style.space(162))
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        rowHeight: Style.space(54)
         model: root.dataSet.commits || []
         delegate: RowLayout {
           required property var modelData
           id: commitRow
-          width: commits.width
-          height: Style.space(54)
+          width: commits.rowWidth
+          height: commits.rowHeight
           ChangeLink {
             title: commitRow.modelData.label
             subtitle: commitRow.modelData.id.slice(0, 10)
