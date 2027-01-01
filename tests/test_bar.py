@@ -43,6 +43,45 @@ class BarTest(unittest.TestCase):
     def row(self,path):
         return next(row for row in self.bridge('list')['rows'] if row['path']==path)
 
+    def test_diff_working(self):
+        p=self.root/'README.md'
+        p.write_text('first edit\n')
+        self.git('add','README.md')
+        p.write_text('second edit\n')
+        (self.root/'PLAN.md').write_text('other')
+        before=self.git('status','--porcelain')
+        token=self.row('README.md')['token']
+        view=self.bridge('diff',token)
+        self.assertEqual([f['section'] for f in view['files']],['index','work'])
+        self.assertEqual([f['path'] for f in view['files']],['README.md']*2)
+        self.assertEqual(view['files'][1]['lines'][-1]['text'],'+second edit')
+        self.assertEqual(self.git('status','--porcelain'),before)
+        p.write_text('third edit')
+        self.assertEqual(self.bridge('diff',token)['error'],'stale')
+        self.assertEqual(self.bridge('diff','--help')['error'],'stale')
+
+    def test_diff_added_deleted(self):
+        p=self.root/'notes and ideas.md'
+        p.write_text('<b>literal</b>\n')
+        view=self.bridge('diff',self.row(p.name)['token'])
+        self.assertEqual(view['files'][0]['path'],p.name)
+        self.assertEqual(view['files'][0]['lines'][-1]['text'],'+<b>literal</b>')
+        (self.root/'PLAN.md').unlink()
+        self.assertEqual(self.bridge('diff',self.row('PLAN.md')['token'])['files'][0]['removed'],1)
+
+    def test_diff_waiting(self):
+        for path in ['README.md','PLAN.md']:
+            (self.root/path).write_text('change')
+            self.git('commit','-qm','Edit '+path,'--',path)
+        data=self.bridge('list')
+        self.assertEqual([c['label'] for c in data['commits']],['Edit PLAN.md','Edit README.md'])
+        for entry in data['commits']:
+            view=self.bridge('diff',entry['id'])
+            self.assertEqual(view['commit'],entry['id'])
+            self.assertEqual([f['path'] for f in view['files']],[entry['label'][5:]])
+        self.assertEqual(self.bridge('diff',self.git('rev-parse','origin/main'))['error'],'stale')
+        self.assertEqual(self.git('status','--porcelain'),'')
+
     def test_save_one(self):
         (self.root/'README.md').write_text('after')
         (self.root/'PLAN.md').write_text('different')

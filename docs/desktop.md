@@ -62,3 +62,5 @@ Select the Git icon in the right section of the bar. The popup reads the local c
 - For an experiment, ask the agent to apply and validate it and leave it uncommitted for the bar. Changes already committed by an agent appear only in the waiting commit count.
 
 The CLI bridge is `my-omarchy changes list`. The bar sends snapshot identifiers for actions so an edit after opening the popup requires a refresh. The plugin is restored with its registered files and the existing shell layout is preserved. Disable the record and apply to remove its bar entry.
+
+Click the name of a change or a waiting commit to open its read-only diff in the dashboard. The file list shows additions and deletions. Select a file or use ↑ and ↓ to move between files. Press Esc to return to the inventory. Staged and unstaged edits appear separately. Local commits compare against their first parent. No network request is made to view a diff. Refresh the bar if the checkout changed. Large diffs may require Git.

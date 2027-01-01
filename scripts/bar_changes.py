@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import desktop
+import change_diff
 from registry import load, check_identity
 from public_check import check
 
@@ -237,6 +238,8 @@ def action(op,token):
 
 
 def run(args):
+    if len(args)==2 and args[0]=='diff':
+        return change_diff.read(args[1],scan,git,ROOT,ENV)
     notice=''
     if args!=['list']:
         STATE.mkdir(parents=True,exist_ok=True)
@@ -254,7 +257,7 @@ def run(args):
     rows=list(info['rows'].values())
     for row in rows:
         row['count']=len(row.pop('paths'))
-    return dict(rows=rows[:200],total=len(rows),stamp=info['stamp'],ahead=info['ahead'],
+    return dict(commits=change_diff.waiting(info,git),rows=rows[:200],total=len(rows),stamp=info['stamp'],ahead=info['ahead'],
                 blocked=info['blocked'],notice=notice)
 
 

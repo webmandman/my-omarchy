@@ -24,6 +24,11 @@ BarWidget {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   function close() { popupOpen = false; pending = "" }
+  function openDiff(key) {
+    if (runner.running || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(key)) return
+    root.close()
+    Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/my-omarchy-dashboard", "--diff", key])
+  }
   function request(op, key) {
     if (runner.running) return
     pending = ""
@@ -40,15 +45,15 @@ BarWidget {
   function receive(output) {
     job = ""
     try {
-      if (output.length > 512000) throw new Error()
+      if (output.length > 1024000) throw new Error()
       const parsed = JSON.parse(output)
-      if (!Array.isArray(parsed.rows) || parsed.rows.length > 200) {
+      if (!Array.isArray(parsed.rows) || parsed.rows.length > 200 || (parsed.commits || []).length > 200) {
         notice = parsed.error === "busy" ? "busy" : "error"
         dataSet = {rows: [], total: 0, ahead: 0}
         return
       }
       dataSet = parsed
-      notice = parsed.notice || parsed.blocked || (parsed.total > 200 ? "limit" : "")
+      notice = parsed.notice || parsed.blocked || (parsed.total > 200 || parsed.ahead > 200 ? "limit" : "")
     } catch (err) {
       dataSet = {rows: [], total: 0, ahead: 0}
       notice = "error"
@@ -85,6 +90,35 @@ BarWidget {
     color: root.ink
     elide: Text.ElideRight
   }
+  component ChangeLink: Rectangle {
+    id: link
+    required property string title
+    required property string subtitle
+    required property string key
+    Layout.fillWidth: true
+    Layout.fillHeight: true
+    Layout.minimumWidth: 0
+    radius: Style.space(5)
+    color: hover.hovered ? Qt.alpha(root.ink, 0.08) : "transparent"
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: root.openDiff(link.key) }
+    Column {
+      anchors.verticalCenter: parent.verticalCenter
+      x: Style.space(4)
+      width: Math.max(0, parent.width - Style.space(27))
+      spacing: Style.space(3)
+      LabelText { width: parent.width; text: link.title; font.bold: true }
+      LabelText { width: parent.width; text: link.subtitle; opacity: 0.7 }
+    }
+    LabelText {
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+      text: "›"
+      font.pixelSize: Style.font.subtitle
+      color: root.accent
+    }
+  }
   component Action: Rectangle {
     id: action
     required property string caption
@@ -118,7 +152,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(450))
+    contentWidth: popup.fittedContentWidth(Style.space(485))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
     ColumnLayout {
       id: column
@@ -147,7 +181,7 @@ BarWidget {
         id: list
         visible: count > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(count * Style.space(59), Style.space(295))
+        Layout.preferredHeight: Math.min(count * Style.space(59), Style.space(root.dataSet.ahead ? 177 : 295))
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: root.dataSet.rows
@@ -157,16 +191,11 @@ BarWidget {
           width: list.width
           height: Style.space(59)
           spacing: Style.space(7)
-          ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Style.space(2)
-            LabelText { text: row.modelData.label; font.bold: true; Layout.fillWidth: true }
-            LabelText {
-              Layout.fillWidth: true
-              opacity: 0.68
-              text: [strings.t(row.modelData.kind), strings.tn("files",row.modelData.count).arg(Commons.I18n.formatNumber(row.modelData.count)),
-                     row.modelData.path === row.modelData.label ? "" : row.modelData.path].filter(Boolean).join(" · ")
-            }
+          ChangeLink {
+            title: row.modelData.label
+            key: row.modelData.token
+            subtitle: [strings.t(row.modelData.kind), strings.tn("files",row.modelData.count).arg(Commons.I18n.formatNumber(row.modelData.count)),
+                       row.modelData.path === row.modelData.label ? "" : row.modelData.path].filter(Boolean).join(" · ")
           }
           LabelText { visible: row.modelData.locked; text: strings.t("locked") }
           Action {
@@ -185,6 +214,7 @@ BarWidget {
           }
         }
       }
+      Rectangle { visible: root.dataSet.ahead > 0; Layout.fillWidth: true; implicitHeight: 1; color: Qt.alpha(root.ink, 0.15) }
       RowLayout {
         visible: root.dataSet.ahead > 0
         Layout.fillWidth: true
@@ -197,6 +227,26 @@ BarWidget {
           visible: !root.dataSet.blocked
           caption: strings.t("push")
           onChosen: root.ask("push", root.dataSet.stamp, "")
+        }
+      }
+      ListView {
+        id: commits
+        visible: count > 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(count * Style.space(54), Style.space(162))
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.dataSet.commits || []
+        delegate: RowLayout {
+          required property var modelData
+          id: commitRow
+          width: commits.width
+          height: Style.space(54)
+          ChangeLink {
+            title: commitRow.modelData.label
+            subtitle: commitRow.modelData.id.slice(0, 10)
+            key: commitRow.modelData.id
+          }
         }
       }
       LabelText {

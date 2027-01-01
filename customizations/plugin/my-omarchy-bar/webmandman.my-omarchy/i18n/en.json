@@ -18,7 +18,7 @@
   "askUndo": "Undo %1? A local recovery copy will be kept.",
   "askSave": "Publish %1 and all waiting commits to the public repository?",
   "askPush": "Publish all waiting commits to the public repository?",
-  "hint": "Save commits this change and pushes to GitHub.",
+  "hint": "Click a row to view the diff. Save commits and pushes.",
   "locked": "Review in Git",
   "busy": "Finish the current Git operation first.",
   "private": "Public file check failed. Review the files in Git.",
@@ -32,5 +32,5 @@
   "saved": "Saved and pushed to GitHub.",
   "published": "Local commits pushed to GitHub.",
   "undone": "Change undone. Recovery copy saved locally.",
-  "limit": "Showing the first 200 changes."
+  "limit": "Showing up to 200 entries per section."
 }
