@@ -55,6 +55,9 @@ def run_action(key,cmd):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command',required=True)
+    sub.add_parser('changes')
+    if sys.argv[1:2]==['changes']:
+        os.execv(sys.executable,[sys.executable,str(ROOT/'scripts/bar_changes.py'),*sys.argv[2:]])
     sub.add_parser('validate')
     sub.add_parser('inventory')
     view = sub.add_parser('report')

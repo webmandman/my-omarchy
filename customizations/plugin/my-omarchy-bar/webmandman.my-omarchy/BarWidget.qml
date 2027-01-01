@@ -1,0 +1,220 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+BarWidget {
+  id: root
+  moduleName: "webmandman.my-omarchy"
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+  property bool popupOpen: false
+  property var dataSet: ({rows: [], total: 0, ahead: 0})
+  property string notice: ""
+  property string pending: ""
+  property string token: ""
+  property string detail: ""
+  property string job: ""
+  readonly property color ink: Commons.Color.popups.text
+  readonly property color accent: Commons.Color.accent
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  function close() { popupOpen = false; pending = "" }
+  function request(op, key) {
+    if (runner.running) return
+    pending = ""
+    notice = ""
+    job = op
+    runner.command = [Quickshell.env("HOME") + "/.local/bin/my-omarchy", "changes", op].concat(key ? [key] : [])
+    runner.running = true
+  }
+  function ask(op, key, name) {
+    token = key
+    detail = name
+    pending = op
+  }
+  function receive(output) {
+    job = ""
+    try {
+      if (output.length > 512000) throw new Error()
+      const parsed = JSON.parse(output)
+      if (!Array.isArray(parsed.rows) || parsed.rows.length > 200) {
+        notice = parsed.error === "busy" ? "busy" : "error"
+        dataSet = {rows: [], total: 0, ahead: 0}
+        return
+      }
+      dataSet = parsed
+      notice = parsed.notice || parsed.blocked || (parsed.total > 200 ? "limit" : "")
+    } catch (err) {
+      dataSet = {rows: [], total: 0, ahead: 0}
+      notice = "error"
+    }
+  }
+
+  Process {
+    id: runner
+    stdout: StdioCollector { onStreamFinished: root.receive(text) }
+    onExited: (code, status) => {
+      if (code !== 0) root.receive("")
+    }
+  }
+
+  WidgetButton {
+    id: button
+    bar: root.bar
+    anchors.fill: parent
+    text: "󰊢"
+    tooltipText: strings.t("tooltip")
+    onPressed: {
+      if (root.popupOpen) root.close()
+      else {
+        root.popupOpen = true
+        root.request("list", "")
+      }
+    }
+  }
+
+  component LabelText: Text {
+    textFormat: Text.PlainText
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    color: root.ink
+    elide: Text.ElideRight
+  }
+  component Action: Rectangle {
+    id: action
+    required property string caption
+    property bool primary: false
+    signal chosen()
+    implicitWidth: label.implicitWidth + Style.space(18)
+    implicitHeight: Style.space(30)
+    radius: Style.space(5)
+    enabled: !runner.running
+    opacity: enabled ? 1 : 0.45
+    color: primary ? root.accent : Qt.alpha(root.ink, mouse.containsMouse ? 0.18 : 0.07)
+    LabelText {
+      id: label
+      anchors.centerIn: parent
+      text: action.caption
+      color: action.primary ? Commons.Color.background : root.ink
+      font.bold: action.primary
+    }
+    MouseArea {
+      id: mouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: action.chosen()
+    }
+  }
+
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(450))
+    contentHeight: popup.fittedContentHeight(column.implicitHeight)
+    ColumnLayout {
+      id: column
+      width: parent.width
+      spacing: Style.space(10)
+      RowLayout {
+        Layout.fillWidth: true
+        LabelText {
+          text: strings.t("changes")
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
+          Layout.fillWidth: true
+        }
+        Action { caption: strings.t("refresh"); onChosen: root.request("list", "") }
+      }
+      Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.alpha(root.ink, 0.15) }
+      LabelText {
+        visible: !runner.running && root.dataSet.total === 0 && !root.notice
+        text: strings.t("clean")
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        padding: Style.space(10)
+        opacity: 0.75
+      }
+      ListView {
+        id: list
+        visible: count > 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(count * Style.space(59), Style.space(295))
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.dataSet.rows
+        delegate: RowLayout {
+          id: row
+          required property var modelData
+          width: list.width
+          height: Style.space(59)
+          spacing: Style.space(7)
+          ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Style.space(2)
+            LabelText { text: row.modelData.label; font.bold: true; Layout.fillWidth: true }
+            LabelText {
+              Layout.fillWidth: true
+              opacity: 0.68
+              text: [strings.t(row.modelData.kind), strings.tn("files",row.modelData.count).arg(Commons.I18n.formatNumber(row.modelData.count)),
+                     row.modelData.path === row.modelData.label ? "" : row.modelData.path].filter(Boolean).join(" · ")
+            }
+          }
+          LabelText { visible: row.modelData.locked; text: strings.t("locked") }
+          Action {
+            visible: !row.modelData.locked
+            caption: strings.t("undo")
+            onChosen: root.ask("undo", row.modelData.token, row.modelData.label)
+          }
+          Action {
+            visible: !row.modelData.locked && !root.dataSet.blocked
+            primary: true
+            caption: strings.t("save")
+            onChosen: {
+              if (root.dataSet.ahead) root.ask("save", row.modelData.token, row.modelData.label)
+              else root.request("save", row.modelData.token)
+            }
+          }
+        }
+      }
+      RowLayout {
+        visible: root.dataSet.ahead > 0
+        Layout.fillWidth: true
+        LabelText {
+          Layout.fillWidth: true
+          text: strings.tn("ahead",root.dataSet.ahead).arg(Commons.I18n.formatNumber(root.dataSet.ahead))
+          color: root.accent
+        }
+        Action {
+          visible: !root.dataSet.blocked
+          caption: strings.t("push")
+          onChosen: root.ask("push", root.dataSet.stamp, "")
+        }
+      }
+      LabelText {
+        visible: text.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+        opacity: 0.85
+        text: root.pending ? strings.t(root.pending === "undo" ? "askUndo" : root.pending === "push" ? "askPush" : "askSave").arg(root.detail)
+            : root.job ? strings.t(root.job === "list" ? "loading" : "working")
+            : root.notice ? strings.t(root.notice) : root.dataSet.total ? strings.t("hint") : ""
+      }
+      RowLayout {
+        Layout.alignment: Qt.AlignRight
+        visible: root.pending !== ""
+        Action { caption: strings.t("cancel"); onChosen: root.pending = "" }
+        Action { caption: strings.t("confirm"); primary: true; onChosen: root.request(root.pending, root.token) }
+      }
+    }
+  }
+}

@@ -50,3 +50,15 @@ When a catalog exists, a separate post-boot hook reconciles installed app availa
 ## Verification
 
 Run `python3 -B tests/test_desktop.py` for local integration tests with a temporary home, mock Hyprland and a pinned disposable app. Before release, repeat in a disposable graphical session with the installed Omarchy shell. Confirm menu discovery, disabled state after installation, actual shortcut behavior, reactivation after removal, and restoration of existing settings. Confirm a second restore yields no drift.
+
+## My Omarchy bar widget
+
+Select the Git icon in the right section of the bar. The popup reads the local checkout each time it opens. Refresh after edits from another terminal. There is no polling or automatic push.
+
+- Each customization groups its record and implementation files. Other repository files get individual rows. Git-ignored files are excluded. Use Git directly for partially staged, oversized or unsupported files.
+- **Undo** asks for confirmation, saves a private working copy under ~/.local/state/my-omarchy/undo-*, then restores that row to the last local commit. The desktop adapter reconciles affected settings. Undo does not uninstall apps or rewrite commits.
+- **Save** checks the public tree, commits only the selected row and pushes to the current branch on origin. It requires a matching tracking branch. Existing local commits travel with the push, so the popup asks for confirmation when any are waiting. Check the diff and history before publishing. A basic file check cannot detect every secret.
+- **Push** retries committed work without creating another commit. If the remote has diverged, reconcile manually. No force pushes.
+- For an experiment, ask the agent to apply and validate it and leave it uncommitted for the bar. Changes already committed by an agent appear only in the waiting commit count.
+
+The CLI bridge is `my-omarchy changes list`. The bar sends snapshot identifiers for actions so an edit after opening the popup requires a refresh. The plugin is restored with its registered files and the existing shell layout is preserved. Disable the record and apply to remove its bar entry.

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "my-omarchy-bar",
+  "name": "My Omarchy changes",
+  "category": "plugin",
+  "created": "2027-01-01",
+  "purpose": "Review experiments in the bar and decide which changes to keep and publish.",
+  "files": ["webmandman.my-omarchy/BarWidget.qml", "webmandman.my-omarchy/i18n/en.json", "webmandman.my-omarchy/manifest.json"],
+  "state": "enabled",
+  "depends_on": [],
+  "measurement": "always-on"
+}

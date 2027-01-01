@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "webmandman.my-omarchy",
+  "name": "My Omarchy",
+  "author": "webmandman",
+  "description": "Review, undo or publish changes to My Omarchy.",
+  "version": "1.0.0",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "BarWidget.qml"},
+  "barWidget": {"displayName":"My Omarchy","description":"Review pending changes","category":"Tools","allowMultiple":false,"defaultSection":"right"}
+}

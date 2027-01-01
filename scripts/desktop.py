@@ -223,6 +223,61 @@ def plan_hooks(records, enabled, apps, stage):
         stage(name, old, new)
 
 
+PLUGIN_ID = "webmandman.my-omarchy"
+PLUGIN_FOLDER = ".config/omarchy/plugins/" + PLUGIN_ID
+PLUGIN_FILES = ("BarWidget.qml", "i18n/en.json", "manifest.json")
+SHELL = ".config/omarchy/shell.json"
+
+
+def plan_bar(records, enabled, stage, edit):
+    key = "my-omarchy-bar"
+    if key not in records:
+        return
+    record = records[key]
+    if record["category"] != "plugin" or set(record["files"]) != {PLUGIN_ID+"/"+f for f in PLUGIN_FILES}:
+        raise ValueError("unexpected bar plugin layout")
+    source = ROOT / "customizations/plugin" / key / PLUGIN_ID
+    if json.loads((source / "manifest.json").read_text()).get("id") != PLUGIN_ID:
+        raise ValueError("invalid bar plugin ID")
+    if target(PLUGIN_FOLDER).is_symlink():
+        raise ValueError("unexpected plugin symlink")
+    def layout(text):
+        if not text:
+            raise ValueError("Missing Omarchy shell settings")
+        cfg = json.loads(text, object_pairs_hook=unique_keys)
+        sections = cfg["bar"]["layout"]
+        current = [(items,item) for items in sections.values() if isinstance(items,list)
+                   for item in items if isinstance(item,dict) and item.get("id")==PLUGIN_ID]
+        if bool(current) == (key in enabled):
+            return text
+        if current:
+            for items,item in current:
+                items.remove(item)
+        else:
+            items = sections["right"]
+            pos = next((i for i,item in enumerate(items) if item.get("id")=="omarchy.agents"),len(items))
+            items.insert(pos,{"id":PLUGIN_ID})
+        return json.dumps(cfg,indent=2,ensure_ascii=False)+"\n"
+
+    if key in enabled:
+        for filename in PLUGIN_FILES:
+            name = PLUGIN_FOLDER + "/" + filename
+            old = snapshot(name)
+            new = {"text":(source/filename).read_text(), "mode":0o600}
+            if old and old!=new:
+                # Replace only files installed by the latest matching successful transaction.
+                for log in sorted(HISTORY.glob("*.done"), reverse=True):
+                    entry = json.loads(log.read_text()).get(name)
+                    if entry:
+                        if entry["after"]!=old:
+                            raise ValueError(f"Modified plugin file: {name}")
+                        break
+                else:
+                    raise ValueError(f"Unmanaged plugin file: {name}")
+            stage(name,old,new)
+    edit(SHELL,layout)
+
+
 def plan(records, apps):
     changes = {}
 
@@ -261,11 +316,12 @@ def plan(records, apps):
     if apps or target(MENU).exists():
         edit(MENU, lambda text: menu(text, apps))
 
+    plan_bar(records, enabled, stage, edit)
     plan_hooks(records, enabled, apps, stage)
     snippets = []
     for key in sorted(enabled):
         record = records[key]
-        if "hook" in record:
+        if "hook" in record or key=="my-omarchy-bar":
             continue
         for filename in record["files"]:
             if not filename.endswith(".lua"):
@@ -359,6 +415,7 @@ def rollback():
     inverse = {}
     for name, item in reversed(previous.items()):
         if (name not in {AGENTS, BINDINGS, LUA, MENU, ELIGIBLE, ".local/bin/my-omarchy"}
+                and name!=SHELL and name not in {PLUGIN_FOLDER+"/"+f for f in PLUGIN_FILES}
                 and not hook_path(name)):
             raise ValueError(f"unexpected backup path {name}")
         if digest(json.dumps(item["before"], sort_keys=True)) != item["sha256"]:
