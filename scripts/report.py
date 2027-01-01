@@ -15,7 +15,7 @@ def history(root):
     result = {}
     for line in lines:
         if line.startswith('@'):
-            sha, date, subject = line[1:].split(' ',2)
+            sha, date, subject = (line[1:].split(' ',2)+[''])[:3]
             item = dict(commit=sha, date=date, subject=subject)
         elif line.startswith(('customizations/', 'catalog/')):
             parts = line.split('/')
@@ -99,6 +99,8 @@ def report(root,filters=(),inventory=False):
             proc = subprocess.run([sys.executable,str(root/'scripts/desktop.py'),'drift'],
                                   capture_output=True,timeout=3,check=True,text=True)
             drift = json.loads(proc.stdout)
+        except subprocess.CalledProcessError as exc:
+            drift = [exc.stderr.strip()[:250] or 'Live comparison failed']
         except (OSError,ValueError,subprocess.SubprocessError):
             drift = ['Live comparison unavailable']
     try:

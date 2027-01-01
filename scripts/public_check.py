@@ -9,7 +9,7 @@ allowed={'SPEC.md','PLAN.md','README.md','AGENTS.md','.gitignore','install.sh','
          'bin/my-omarchy','components.json','bootstrap.sh'}
 suffixes={'scripts':{'.py','.sh'},'schemas':{'.json'},'tests':{'.py','.json','.sh','.lua'},
           'docs':{'.md'},'catalog':{'.json'},'customizations':{'.json','.lua','.sh','.toml','.conf','.jsonc'}}
-sensitive=re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{30,}|https://[^/\s]+:[^/\s]+@|/home/[^/\s]+/')
+sensitive=re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{30,}|https://[^/\s]+:[^/\s]+@|/hom[e]/[^/\s]+/')
 def check(name,data):
     p=Path(name)
     if name not in allowed and name not in ('catalog/.gitkeep','customizations/.gitkeep'):

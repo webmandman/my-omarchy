@@ -77,7 +77,7 @@ def load(root):
                     f'{key}: invalid {k}')
         apps[key] = a
     for path in sorted((root/'customizations').glob('*/*/record.json')):
-        r = read(path,root,'schema_version id name purpose category state created files depends_on measurement'.split(),('related','shortcut','replaces'))
+        r = read(path,root,'schema_version id name purpose category state created files depends_on measurement'.split(),('related','shortcut','replaces','hook'))
         key = r['id']
         require(key not in apps and key not in records, f'duplicate id {key}')
         require(re.fullmatch(ID,r['category']) and path.parts[-3:-1]==(r['category'],key),
@@ -87,6 +87,11 @@ def load(root):
         for name in r['files']:
             require(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.+-]*(/[A-Za-z0-9_][A-Za-z0-9_.+-]*)*',name)
                     and name!='record.json' and (path.parent/name).is_file(), f'{key}: invalid file {name}')
+        if 'hook' in r:
+            require(r['hook'] in ('post-boot','post-update','theme-set','font-set','battery-low','pre-refresh-pacman')
+                    and r['category']=='automation' and len(r['files'])==1
+                    and r['files'][0].endswith('.sh') and r['measurement'] in ('automation','unknown'),
+                    f'{key}: invalid hook configuration')
         records[key] = r
     visited = set()
     def visit(key,stack):

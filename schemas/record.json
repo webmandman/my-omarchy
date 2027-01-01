@@ -75,6 +75,16 @@
     "replaces": {
       "type": "string",
       "minLength": 1
+    },
+    "hook": {
+      "enum": [
+        "post-boot",
+        "post-update",
+        "theme-set",
+        "font-set",
+        "battery-low",
+        "pre-refresh-pacman"
+      ]
     }
   },
   "required": [
