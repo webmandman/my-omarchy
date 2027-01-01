@@ -12,6 +12,43 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
   property bool popupOpen: false
+  property int uncommitted: 0
+  property int unpushed: 0
+  readonly property int changeCount: uncommitted + unpushed
+  readonly property string cli: Quickshell.env("HOME") + "/.local/bin/my-omarchy"
+  function updateCount(values) {
+    if (Number.isSafeInteger(values.total) && values.total >= 0 && values.total < 10000000 &&
+        Number.isSafeInteger(values.ahead) && values.ahead >= 0 && values.ahead < 10000000) {
+      uncommitted = values.total
+      unpushed = values.ahead
+    }
+  }
+
+  // Background updates never replace the row or confirmation under the pointer.
+  Process {
+    command: [root.cli, "changes", "watch"]
+    running: true
+    stdout: SplitParser { onRead: function(data) { refreshCount.restart() } }
+  }
+  Timer {
+    id: refreshCount
+    interval: 300
+    running: true
+    onTriggered: {
+      if (counter.running || runner.running) restart()
+      else counter.running = true
+    }
+  }
+  Process {
+    id: counter
+    command: [root.cli, "changes", "count"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (text.length > 256) return
+        try { root.updateCount(JSON.parse(text)) } catch (err) { /* Keep the last good count. */ }
+      }
+    }
+  }
   property var dataSet: ({rows: [], total: 0, ahead: 0})
   property string notice: ""
   property string pending: ""
@@ -54,6 +91,7 @@ BarWidget {
         dataSet = {rows: [], total: 0, ahead: 0}
         return
       }
+      root.updateCount(parsed)
       dataSet = parsed
       notice = parsed.notice || parsed.blocked || (parsed.total > 200 || parsed.ahead > 200 ? "limit" : "")
     } catch (err) {
@@ -74,8 +112,9 @@ BarWidget {
     id: button
     bar: root.bar
     anchors.fill: parent
-    text: "󰊢"
-    tooltipText: strings.t("tooltip")
+    text: "󰊢" + (root.changeCount ? (root.vertical ? "\n" : " ") + Commons.I18n.formatNumber(root.changeCount) : "")
+    tooltipText: strings.t("tooltip") + "\n" + strings.t("breakdown")
+      .arg(Commons.I18n.formatNumber(root.uncommitted)).arg(Commons.I18n.formatNumber(root.unpushed))
     onPressed: {
       if (root.popupOpen) root.close()
       else {

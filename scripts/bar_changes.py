@@ -44,6 +44,25 @@ def group(path):
     return path
 
 
+def counts():
+    # Match popup grouping without loading file contents or commit subjects.
+    status=git('status','--porcelain=v1','-z','--untracked-files=all','--no-renames')
+    groups={group(os.fsdecode(entry[3:])) for entry in status.split(b'\0') if entry}
+    try:
+        ahead=int(git('rev-list','--count','@{u}..HEAD'))
+    except subprocess.CalledProcessError:
+        ahead=0
+    return dict(total=len(groups),ahead=ahead)
+
+
+def watch():
+    # Emit a constant marker only. QML coalesces Git's bursts of file events.
+    os.chdir(ROOT)
+    os.execlp('inotifywait','inotifywait','-qmr','--no-dereference',
+              '-e','close_write,create,delete,move,attrib','--format','changed',
+              '--exclude',r'(^|/)(__pycache__|[.]git/(objects|logs|hooks))(/|$)', '.')
+
+
 def scan():
     head = rev('HEAD')
     branch = git('branch','--show-current').decode().strip()
@@ -238,6 +257,10 @@ def action(op,token):
 
 
 def run(args):
+    if args==['watch']:
+        watch()
+    if args==['count']:
+        return counts()
     notice=''
     if args!=['list']:
         STATE.mkdir(parents=True,exist_ok=True)

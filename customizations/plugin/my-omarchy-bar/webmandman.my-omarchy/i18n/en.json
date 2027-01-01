@@ -1,5 +1,6 @@
 {
   "tooltip": "My Omarchy changes",
+  "breakdown": "%1 uncommitted · %2 unpushed",
   "changes": "Uncommitted changes",
   "clean": "No uncommitted changes",
   "loading": "Reading changes…",

@@ -49,6 +49,21 @@ class BarTest(unittest.TestCase):
         self.assertEqual(proc.returncode,code,proc.stderr)
         return proc.stdout
 
+    def test_bar_count(self):
+        self.assertEqual(self.bridge('count'),dict(total=0,ahead=0))
+        (self.root/'README.md').write_text('edit')
+        self.git('commit','-qam','Pending')
+        folder=self.root/'customizations/appearance/example'
+        folder.mkdir(parents=True)
+        (folder/'a.lua').touch()
+        (folder/'b.lua').touch()
+        (self.root/'PLAN.md').write_text('staged')
+        self.git('add','PLAN.md')
+        self.assertEqual(self.bridge('count'),dict(total=2,ahead=1))
+        self.assertEqual(len(self.bridge('list')['rows']),2)
+        self.git('push','-q')
+        self.assertEqual(self.bridge('count'),dict(total=2,ahead=0))
+
     def test_diff_working(self):
         p=self.root/'README.md'
         p.write_text('first edit\n')

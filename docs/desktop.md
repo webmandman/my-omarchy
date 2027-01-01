@@ -53,7 +53,7 @@ Run `python3 -B tests/test_desktop.py` for local integration tests with a tempor
 
 ## My Omarchy bar widget
 
-Select the Git icon in the right section of the bar. The popup reads the local checkout each time it opens. Refresh after edits from another terminal. There is no polling or automatic push.
+Select the Git icon in the right section of the bar. The popup reads the local checkout each time it opens. Refresh after edits from another terminal. The icon counts uncommitted rows plus unpushed commits and hides the number at zero. Hover to see both counts. Local file events from inotifywait update the count without polling or contacting GitHub. Refresh the popup to reload the rows too.
 
 - Each customization groups its record and implementation files. Other repository files get individual rows. Git-ignored files are excluded. Use Git directly for partially staged, oversized or unsupported files.
 - **Undo** asks for confirmation, saves a private working copy under ~/.local/state/my-omarchy/undo-*, then restores that row to the last local commit. The desktop adapter reconciles affected settings. Undo does not uninstall apps or rewrite commits.
