@@ -25,7 +25,7 @@ def source(name, local):
         if not (path/'.git').is_dir():
             raise ValueError(f'No source repository at {path}')
         return str(path)
-    origin=git(ROOT,'remote','get-url','origin')
+    origin=git(ROOT,'config','--get','remote.origin.url')
     match=re.fullmatch(r'(?:https://github\.com/|git@github\.com:)([a-zA-Z0-9_-]+)/my-omarchy(?:\.git)?',origin)
     if not match:
         raise ValueError('Use a GitHub origin or specify a local component directory')

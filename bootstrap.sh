@@ -12,7 +12,7 @@ if [[ ! -e $destination ]]; then
   git -C "$destination" switch -c personal-restore
 fi
 cd "$destination"
-[[ $(git remote get-url origin) == "$origin" && $(git rev-parse HEAD) == "$revision" ]] || {
+[[ $(git config --get remote.origin.url) == "$origin" && $(git rev-parse HEAD) == "$revision" ]] || {
   echo 'Existing checkout differs. Inspect it before continuing.' >&2; exit 1;
 }
 [[ -z $(git status --porcelain) ]] || { echo 'Use a clean checkout.' >&2; exit 1; }
