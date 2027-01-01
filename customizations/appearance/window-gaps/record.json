@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "window-gaps",
+  "category": "appearance",
+  "name": "Window gaps",
+  "created": "2027-01-01",
+  "purpose": "Give tiled windows more breathing room with equal spacing between windows and around the screen.",
+  "files": ["gaps.lua"],
+  "state": "enabled",
+  "measurement": "always-on",
+  "depends_on": []
+}
