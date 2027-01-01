@@ -27,7 +27,9 @@ BarWidget {
   function openDiff(key) {
     if (runner.running || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(key)) return
     root.close()
-    Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/my-omarchy-dashboard", "--diff", key])
+    Quickshell.execDetached(["xdg-terminal-exec", "--app-id=org.omarchy.terminal",
+                             "--title=My Omarchy · Git", "-e",
+                             Quickshell.env("HOME") + "/.local/bin/my-omarchy", "changes", "diff", key])
   }
   function request(op, key) {
     if (runner.running) return

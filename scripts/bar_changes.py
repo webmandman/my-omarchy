@@ -238,8 +238,6 @@ def action(op,token):
 
 
 def run(args):
-    if len(args)==2 and args[0]=='diff':
-        return change_diff.read(args[1],scan,git,ROOT,ENV)
     notice=''
     if args!=['list']:
         STATE.mkdir(parents=True,exist_ok=True)
@@ -263,7 +261,16 @@ def run(args):
 
 if __name__=='__main__':
     try:
-        print(json.dumps(run(sys.argv[1:])))
+        if sys.argv[1:2]==['diff']:
+            try:
+                change_diff.show(sys.argv[2],scan(),git,ROOT,ENV)
+            except (Problem,ValueError,IndexError,OSError,subprocess.SubprocessError) as exc:
+                print("Cannot display this change. Refresh My Omarchy and try again.",file=sys.stderr)
+                if sys.stdin.isatty():
+                    input("Press Enter to close.")
+                sys.exit(1)
+        else:
+            print(json.dumps(run(sys.argv[1:])))
     except Problem as exc:
         print(json.dumps(dict(error=str(exc))))
     except Exception:

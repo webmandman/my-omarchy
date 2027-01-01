@@ -43,6 +43,12 @@ class BarTest(unittest.TestCase):
     def row(self,path):
         return next(row for row in self.bridge('list')['rows'] if row['path']==path)
 
+    def diff(self,token,code=0):
+        proc=subprocess.run(['bin/my-omarchy','changes','diff',token],cwd=self.root,
+                            env=self.env,capture_output=True,text=True,timeout=12)
+        self.assertEqual(proc.returncode,code,proc.stderr)
+        return proc.stdout
+
     def test_diff_working(self):
         p=self.root/'README.md'
         p.write_text('first edit\n')
@@ -51,23 +57,26 @@ class BarTest(unittest.TestCase):
         (self.root/'PLAN.md').write_text('other')
         before=self.git('status','--porcelain')
         token=self.row('README.md')['token']
-        view=self.bridge('diff',token)
-        self.assertEqual([f['section'] for f in view['files']],['index','work'])
-        self.assertEqual([f['path'] for f in view['files']],['README.md']*2)
-        self.assertEqual(view['files'][1]['lines'][-1]['text'],'+second edit')
+        view=self.diff(token)
+        self.assertIn('Staged',view)
+        self.assertIn('Working tree',view)
+        self.assertIn('+first edit',view)
+        self.assertIn('+second edit',view)
+        self.assertNotIn('PLAN.md',view)
         self.assertEqual(self.git('status','--porcelain'),before)
         p.write_text('third edit')
-        self.assertEqual(self.bridge('diff',token)['error'],'stale')
-        self.assertEqual(self.bridge('diff','--help')['error'],'stale')
+        self.diff(token,1)
+        self.diff('--help',1)
 
     def test_diff_added_deleted(self):
-        p=self.root/'notes and ideas.md'
+        p=self.root/'notes $(touch UNEXPECTED).md'
         p.write_text('<b>literal</b>\n')
-        view=self.bridge('diff',self.row(p.name)['token'])
-        self.assertEqual(view['files'][0]['path'],p.name)
-        self.assertEqual(view['files'][0]['lines'][-1]['text'],'+<b>literal</b>')
+        view=self.diff(self.row(p.name)['token'])
+        self.assertIn(p.name,view)
+        self.assertIn('+<b>literal</b>',view)
+        self.assertFalse((self.root/'UNEXPECTED').exists())
         (self.root/'PLAN.md').unlink()
-        self.assertEqual(self.bridge('diff',self.row('PLAN.md')['token'])['files'][0]['removed'],1)
+        self.assertIn('-before',self.diff(self.row('PLAN.md')['token']))
 
     def test_diff_waiting(self):
         for path in ['README.md','PLAN.md']:
@@ -76,10 +85,11 @@ class BarTest(unittest.TestCase):
         data=self.bridge('list')
         self.assertEqual([c['label'] for c in data['commits']],['Edit PLAN.md','Edit README.md'])
         for entry in data['commits']:
-            view=self.bridge('diff',entry['id'])
-            self.assertEqual(view['commit'],entry['id'])
-            self.assertEqual([f['path'] for f in view['files']],[entry['label'][5:]])
-        self.assertEqual(self.bridge('diff',self.git('rev-parse','origin/main'))['error'],'stale')
+            view=self.diff(entry['id'])
+            self.assertIn('commit '+entry['id'],view)
+            self.assertIn('diff --git a/'+entry['label'][5:],view)
+            self.assertEqual(view.count('diff --git'),1)
+        self.diff(self.git('rev-parse','origin/main'),1)
         self.assertEqual(self.git('status','--porcelain'),'')
 
     def test_save_one(self):

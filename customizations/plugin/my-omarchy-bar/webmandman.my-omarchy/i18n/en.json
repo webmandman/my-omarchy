@@ -18,7 +18,7 @@
   "askUndo": "Undo %1? A local recovery copy will be kept.",
   "askSave": "Publish %1 and all waiting commits to the public repository?",
   "askPush": "Publish all waiting commits to the public repository?",
-  "hint": "Click a row to view the diff. Save commits and pushes.",
+  "hint": "Click a row for a terminal diff. Save commits and pushes.",
   "locked": "Review in Git",
   "busy": "Finish the current Git operation first.",
   "private": "Public file check failed. Review the files in Git.",
